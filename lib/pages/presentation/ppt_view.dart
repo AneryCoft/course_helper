@@ -324,7 +324,7 @@ mixin _PptViewMixin on _PresentationPageStateBase {
           ),
           if (_isProblemExpanded) ...[
             const SizedBox(height: 12),
-            Text(
+            SelectableText(
               _currentProblem!.body,
               style: const TextStyle(
                 fontSize: 15,
@@ -657,7 +657,7 @@ mixin _PptViewMixin on _PresentationPageStateBase {
             type: MaterialType.transparency,
             child: RadioListTile<String>(
               value: option.key,
-              title: Text('${option.key}. ${option.value}'),
+              title: SelectableText('${option.key}. ${option.value}'),
               contentPadding: const EdgeInsets.symmetric(horizontal: 8),
               activeColor: Theme.of(context).colorScheme.primary,
               controlAffinity: ListTileControlAffinity.trailing,
@@ -685,7 +685,7 @@ mixin _PptViewMixin on _PresentationPageStateBase {
           type: MaterialType.transparency,
           child: CheckboxListTile(
             value: isSelected,
-            title: Text('$key. ${option.value}'),
+            title: SelectableText('$key. ${option.value}'),
             contentPadding: const EdgeInsets.symmetric(horizontal: 8),
             activeColor: Theme.of(context).colorScheme.primary,
             controlAffinity: ListTileControlAffinity.trailing,
