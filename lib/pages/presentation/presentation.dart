@@ -59,9 +59,32 @@ abstract class _PresentationPageStateBase extends State<PresentationPage> {
 
   Problem? _currentProblem;
   String? _timelineProblemId; // 从timeline点击的题目
-  List<String>? _answer;
-  String? _textAnswer;
+  final Map<String, String> _textAnswersByProblem = {};
   bool _isProblemExpanded = true;
+
+  String? get _currentProblemId => _currentProblem?.problemId;
+
+  List<String>? get _answer {
+    final answers = _currentProblem?.answers;
+    if (answers == null || answers.isEmpty) return null;
+    return List<String>.from(answers);
+  }
+
+  set _answer(List<String>? value) {
+    final problem = _currentProblem;
+    if (problem == null) return;
+    problem.answers
+      ..clear()
+      ..addAll(value ?? <String>[]);
+  }
+
+  String? get _textAnswer =>
+      _currentProblemId == null ? null : _textAnswersByProblem[_currentProblemId];
+  set _textAnswer(String? value) {
+    final id = _currentProblemId;
+    if (id == null) return;
+    value == null ? _textAnswersByProblem.remove(id) : _textAnswersByProblem[id] = value;
+  }
 
   // 图片选择相关
   final List<XFile> _selectedImages = [];

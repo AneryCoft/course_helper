@@ -624,13 +624,11 @@ mixin _PptViewMixin on _PresentationPageStateBase {
               border: const OutlineInputBorder(),
             ),
             onChanged: (value) {
-              // 存储所有答案
-              final answers = List<String>.from(_answer ?? []);
-              while (answers.length <= index) {
-                answers.add('');
-              }
-              answers[index] = value;
-              _answer = answers;
+              final previous = _answer ?? [];
+              _answer = List<String>.generate(blanks.length, (i) {
+                if (i == index) return value;
+                return i < previous.length ? previous[i] : '';
+              });
             },
           ),
         );
@@ -699,7 +697,7 @@ mixin _PptViewMixin on _PresentationPageStateBase {
                 } else {
                   selectedKeys.remove(key);
                 }
-                _answer = selectedKeys.toList();
+                _answer = selectedKeys.toList()..sort();
               });
             },
           ),

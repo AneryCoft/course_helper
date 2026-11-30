@@ -40,7 +40,7 @@ mixin _TimelineMixin on _PresentationPageStateBase {
 
     // 找到对应的 slide 索引
     final slideIndex = event.slideIndex;
-    if (slideIndex != null && slideIndex > 0) {
+    if (slideIndex != null) {
       final targetIndex = slideIndex;
 
       // 跳转到对应页面

@@ -194,7 +194,7 @@ class Problem {
   final String body;
   final int score;
   final String remark;
-  final List<dynamic> answers;
+  List<dynamic> answers; // 未作答的题目返回为空列表
   final bool hasRemark;
   final List<ProblemOption>? options;
   final int? pollingCount;
