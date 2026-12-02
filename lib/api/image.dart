@@ -11,7 +11,7 @@ class CXImageApi extends Api {
   /// 上传图片到学习通云盘
   Future<String?> uploadImage(File imageFile) async {
     final tokenUrl = 'https://pan-yz.chaoxing.com/api/token/uservalid';
-    final tokenResponse = await ApiService.sendRequest(tokenUrl);
+    final tokenResponse = await ApiService.sendRequest(tokenUrl, userId: user!.uid);
 
     if (tokenResponse == null || tokenResponse.data == null) {
       logger.e('获取token失败');
@@ -26,7 +26,7 @@ class CXImageApi extends Api {
       'crc': crc,
       '_token': token
     };
-    final crcResponse = await ApiService.sendRequest(crcUrl, params: crcParams);
+    final crcResponse = await ApiService.sendRequest(crcUrl, params: crcParams, userId: user!.uid);
     if (crcResponse == null) return null;
     
     final data = crcResponse.data;
@@ -49,7 +49,7 @@ class CXImageApi extends Api {
 
     final uploadUrl = 'https://pan-yz.chaoxing.com/upload?_from=mobilelearn&_token=$token';
 
-    final uploadResponse = await ApiService.sendRequest(uploadUrl, method: "POST", body: formData);
+    final uploadResponse = await ApiService.sendRequest(uploadUrl, method: "POST", body: formData, userId: user!.uid);
     if (uploadResponse == null) return null;
     
     final objectId = uploadResponse.data['data']['objectId'];
