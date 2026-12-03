@@ -437,7 +437,26 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
           }
   
           await _multiScan(context, result);
-        } else {
+        } else if (baseUrl.contains("weixin.qq.com/q/")){
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            showDialog(
+              context: context,
+              builder: (BuildContext context) {
+                return AlertDialog(
+                  title: const Text('扫描到链接'),
+                  content: SelectableText("$result\n\n这似乎是雨课堂的静态二维码，你无需扫描，从课堂列表进入课堂即可完成签到"),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('关闭'),
+                    ),
+                  ],
+                );
+              },
+            );
+          });
+        }
+        else {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             showDialog(
               context: context,
