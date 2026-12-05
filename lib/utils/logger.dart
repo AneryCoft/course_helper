@@ -25,9 +25,12 @@ Future<void> initLogger() => appLogOutput.init();
 
 Future<bool?> exportLog() async {
   try {
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}${Platform.pathSeparator}${_logFileName()}');
-    await file.writeAsString(appLogOutput.content);
+    await appLogOutput.flush();
+    final file = appLogOutput.file;
+    if (file == null || !await file.exists()) {
+      logger.e('导出日志失败: 日志文件不存在');
+      return false;
+    }
 
     final shareResult = await SharePlus.instance.share(
       ShareParams(
@@ -47,29 +50,28 @@ Future<bool?> exportLog() async {
   }
 }
 
-String _logFileName() {
-  final now = DateTime.now();
-  String two(int value) => value.toString().padLeft(2, '0');
-  return 'course_helper_${now.year}${two(now.month)}${two(now.day)}_'
-      '${two(now.hour)}${two(now.minute)}${two(now.second)}.log';
-}
-
 class AppLogOutput extends LogOutput {
   static const int maxLines = 3000;
+  static const int maxLogFileSize = 5 * 1024 * 1024;
 
   final List<String> _buffer = [];
   File? _file;
+  Future<void> _writeChain = Future<void>.value();
+
+  File? get file => _file;
+
+  Future<void> flush() => _writeChain;
 
   @override
   Future<void> init() async {
-    final dir = await getApplicationSupportDirectory();
+    final dir = await _resolveLogDirectory();
     _file = File('${dir.path}${Platform.pathSeparator}logs${Platform.pathSeparator}app.log');
     try {
       await _file!.parent.create(recursive: true);
     } catch (_) {}
+    await _loadHistory();
+    await _maybeRotate();
   }
-
-  String get content => _buffer.join('\n');
 
   @override
   void output(OutputEvent event) {
@@ -80,18 +82,57 @@ class AppLogOutput extends LogOutput {
     if (_buffer.length > maxLines) {
       _buffer.removeRange(0, _buffer.length - maxLines);
     }
-    _appendToFile(event.lines);
+    _enqueueAppend(event.lines);
+  }
+
+  Future<Directory> _resolveLogDirectory() async {
+    try {
+      final external = await getExternalStorageDirectory();
+      if (external != null) return external;
+    } catch (_) {}
+    return getApplicationSupportDirectory();
+  }
+
+  Future<void> _loadHistory() async {
+    final file = _file;
+    if (file == null) return;
+    try {
+      if (!await file.exists()) return;
+      final lines = await file.readAsLines();
+      _buffer
+        ..clear()
+        ..addAll(
+          lines.length > maxLines ? lines.sublist(lines.length - maxLines) : lines,
+        );
+    } catch (_) {}
+  }
+
+  void _enqueueAppend(List<String> lines) {
+    _writeChain = _writeChain.then((_) => _appendToFile(lines));
   }
 
   Future<void> _appendToFile(List<String> lines) async {
     final file = _file;
     if (file == null) return;
     try {
-      final sink = file.openWrite(mode: FileMode.append);
-      sink.writeAll(lines, '\n');
-      sink.write('\n');
-      await sink.flush();
-      await sink.close();
+      await file.writeAsString('${lines.join('\n')}\n', mode: FileMode.append, flush: true);
+      await _maybeRotate();
+    } catch (_) {}
+  }
+
+  Future<void> _maybeRotate() async {
+    final file = _file;
+    if (file == null) return;
+    try {
+      if (!await file.exists()) return;
+      final length = await file.length();
+      if (length <= maxLogFileSize) return;
+      final rotated = File('${file.path}.1');
+      if (await rotated.exists()) {
+        await rotated.delete();
+      }
+      await file.rename(rotated.path);
+      await file.create();
     } catch (_) {}
   }
 }
