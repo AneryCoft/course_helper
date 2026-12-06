@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../widget/pattern_lock.dart';
-import '../../../../models/user.dart';
-import '../../../../api/sign_in.dart';
+import '../../../models/user.dart';
+import '../../../api/sign_in.dart';
 import 'sign_in.dart';
 
 class PatternSign implements SignStrategy {

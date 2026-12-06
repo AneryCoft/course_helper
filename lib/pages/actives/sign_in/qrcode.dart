@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../../models/user.dart';
-import '../../../../api/sign_in.dart';
-import '../../../../api/face.dart';
+import '../../../models/user.dart';
+import '../../../api/sign_in.dart';
+import '../../../api/face.dart';
 import '../../widget/scan.dart';
 import 'sign_in.dart';
 

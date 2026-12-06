@@ -5,9 +5,9 @@ import 'dart:async';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../../../../models/user.dart';
-import '../../../../session/account.dart';
-import '../../../../api/sign_in.dart';
+import '../../../models/user.dart';
+import '../../../session/account.dart';
+import '../../../api/sign_in.dart';
 import 'sign_in.dart';
 
 
