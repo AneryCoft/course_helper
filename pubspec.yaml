@@ -16,11 +16,11 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.2.5
+version: 1.2.6
 
 environment:
-  flutter: ^3.41.8
-  sdk: ^3.11.5
+  flutter: ^3.50.1
+  sdk: ^3.14.0
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -35,7 +35,7 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   package_info_plus: ^10.2.1
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   dio: ^5.9.1
   pretty_dio_logger: ^1.4.0
   cookie_jar: ^4.0.8
@@ -45,9 +45,9 @@ dependencies:
   pointycastle: ^3.9.1
   convert: ^3.1.2
   uuid: ^4.5.1
-  flutter_speed_dial: ^7.0.0
+  flutter_speed_dial: ^8.0.0
   camera: ^0.12.0+2
-  mobile_scanner: 7.2.0
+  mobile_scanner: ^7.5.0
   permission_handler: ^13.0.2
   time: ^2.1.3
   http_parser: ^4.0.0
@@ -59,8 +59,8 @@ dependencies:
   dynamic_color: 1.8.1
   image_picker: ^1.2.1
   url_launcher: ^6.2.5
-  pinput: ^6.0.2
-  flutter_foreground_task: ^10.0.0
+  pinput: ^7.0.0
+  flutter_foreground_task: ^11.0.3
   path_provider: ^2.1.3
   photo_manager: ^3.6.2
   flutter_cache_manager: ^3.3.1
@@ -74,7 +74,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   im_flutter_sdk: ^4.19.1
-  flutter_local_notifications: ^22.3.1
+  flutter_local_notifications: ^23.0.3
   collection: ^1.19.1
   native_exif: ^0.8.0
   logger: ^2.8.0
@@ -97,6 +97,20 @@ dependency_overrides:
   # flutter_html 3.0.0 使用了 html 包 query_selector 的顶层 matches 函数，
   # 该函数在 html 0.15.6+ 被移除，需锁定到 0.15.5。
   html: 0.15.5
+  # disable_battery_optimization 已停止维护，其 android/build.gradle 使用了
+  # Gradle 9 移除的 jcenter()，因此本地 vendor 一份并去掉 jcenter。
+  disable_battery_optimization:
+    path: third_party/disable_battery_optimization
+  # flutter_tencent_captcha 的 android/build.gradle 同样使用了 jcenter()，
+  # 本地 vendor 一份并去掉 jcenter。
+  flutter_tencent_captcha:
+    path: third_party/flutter_tencent_captcha
+  # 百度地图系列包的 +1 变体是鸿蒙(ohos)专用版本，在稳定版 Flutter 上无法编译
+  # （引用了 Platform.isOhos / TargetPlatform.ohos / OhosView），故锁定到普通版本。
+  flutter_baidu_mapapi_base: 4.0.2
+  flutter_baidu_mapapi_map: 4.0.2
+  flutter_baidu_mapapi_search: 4.0.2
+  flutter_bmflocation: 3.8.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
