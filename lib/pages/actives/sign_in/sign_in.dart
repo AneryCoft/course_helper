@@ -12,6 +12,7 @@ import '../../../models/active.dart';
 import '../../../models/course.dart';
 import '../../../session/account.dart';
 import '../../../utils/logger.dart';
+import '../../../utils/storage.dart';
 import '../../widget/accounts_selector.dart';
 import '../../widget/map.dart';
 import '../../widget/captcha.dart';
@@ -171,6 +172,9 @@ class SignInPageState extends State<SignInPage> {
 
   int _status = 0;
 
+  // 人脸签到首次提示键
+  static const String _faceNoticeKey = 'face_sign_tip_shown';
+
   // 签到状态文字描述
   static const Map<int, String> _statusTexts = {
     1: '签到成功',
@@ -224,6 +228,69 @@ class SignInPageState extends State<SignInPage> {
   void removeImageForUser(String uid) {
     _signParams.removeUserObjectId(uid);
     if (mounted) setState(() {});
+  }
+
+  Future<void> addFaceForUser(String uid) async {
+    final user = AccountManager.getAccountById(uid);
+    if (user == null) return;
+
+    AccountManager.setCurrentSessionTemp(uid);
+
+    try {
+      final objectId = await FaceApi(user).getFaceId();
+      if (objectId != null && objectId.isNotEmpty) {
+        _signParams.setUserObjectId(uid, objectId);
+      } else {
+        _signParams.removeUserObjectId(uid);
+        _accountsSelectorKey.currentState?.setFaceEnabled(uid, false);
+        _showErrorMessage('${user.name} 未录入人脸，无法使用人脸签到');
+      }
+    } catch (e) {
+      _signParams.removeUserObjectId(uid);
+      _accountsSelectorKey.currentState?.setFaceEnabled(uid, false);
+      _showErrorMessage('${user.name} 人脸获取失败：$e');
+    } finally {
+      AccountManager.setCurrentSessionTemp(_currentUser!.uid);
+    }
+
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _handleFaceToggle(String uid, bool enabled) async {
+    if (!enabled) {
+      _signParams.removeUserObjectId(uid);
+      if (mounted) setState(() {});
+      return;
+    }
+
+    final shown = StorageManager.prefs.getBool(_faceNoticeKey) ?? false;
+    if (!shown) {
+      final ok = await _showFaceNoticeDialog();
+      if (!ok) {
+        _accountsSelectorKey.currentState?.setFaceEnabled(uid, false);
+        return;
+      }
+      await StorageManager.prefs.setBool(_faceNoticeKey, true);
+    }
+    await addFaceForUser(uid);
+  }
+
+  Future<bool> _showFaceNoticeDialog() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('使用人脸签到'),
+        content: const Text('使用录入的人脸作为签到图片\n如果没有人脸将不会完成签到'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('知道了'),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
 
   /// 设置账号状态图标（同时写入本地状态与选择器）
@@ -444,8 +511,10 @@ class SignInPageState extends State<SignInPage> {
                     }
                   },
                   onImageDeleted: removeImageForUser,
+                  needImage: _needPhoto,
+                  onFaceToggled: (uid, enabled) => unawaited(_handleFaceToggle(uid, enabled)),
                   title: '选择签到账号',
-                  initialStatuses: _accountStatuses,
+                  initialStatuses: _accountStatuses
                 ),
 
                 const SizedBox(height: 20),

@@ -13,8 +13,13 @@ class AccountsSelector extends StatefulWidget {
   /// uid -> 状态信息
   final Map<String, AccountStatusInfo>? initialStatuses;
 
+  final bool needImage;
+
   /// 照片删除时回调
   final ValueChanged<String>? onImageDeleted;
+
+  /// 使用人脸回调（enabled: 是否开启）
+  final void Function(String uid, bool enabled)? onFaceToggled;
 
   const AccountsSelector({
     super.key,
@@ -23,7 +28,9 @@ class AccountsSelector extends StatefulWidget {
     this.initiallyExpanded = true,
     this.initialSelected,
     this.initialStatuses,
+    this.needImage = false,
     this.onImageDeleted,
+    this.onFaceToggled
   });
 
   @override
@@ -55,6 +62,7 @@ class AccountsSelectorState extends State<AccountsSelector> {
   final Map<String, File> _userImages = {};
   final Map<String, String> _userObjectIds = {}; // uid -> objectId
   final Set<String> _uploadingUsers = {};
+  final Set<String> _faceUsers = {};
   final Set<String> _failedUsers = {};
   final Map<String, AccountStatusInfo> _userStatuses = {};
 
@@ -150,6 +158,16 @@ class AccountsSelectorState extends State<AccountsSelector> {
         _userObjectIds[uid] = objectId;
       } else {
         _userObjectIds.remove(uid);
+      }
+    });
+  }
+
+  void setFaceEnabled(String uid, bool enabled) {
+    setState(() {
+      if (enabled) {
+        _faceUsers.add(uid);
+      } else {
+        _faceUsers.remove(uid);
       }
     });
   }
@@ -361,7 +379,26 @@ class AccountsSelectorState extends State<AccountsSelector> {
                                   ),
                               ],
                             ),
-                          ),
+                          )
+                          else if (widget.needImage)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4.0),
+                              child: IconButton(
+                                tooltip: '添加人脸',
+                                icon: _faceUsers.contains(user.uid) ? Icon(Icons.face) : Icon(Icons.face_retouching_off),
+                                iconSize: 24,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                onPressed: () {
+                                  setState(() {
+                                    if (!_faceUsers.remove(user.uid)) {
+                                      _faceUsers.add(user.uid);
+                                    }
+                                  });
+                                  widget.onFaceToggled?.call(user.uid, _faceUsers.contains(user.uid));
+                                }
+                              ),
+                            ),
                         // 状态图标
                         if (_userStatuses.containsKey(user.uid))
                           _buildStatusIcon(user.uid),
