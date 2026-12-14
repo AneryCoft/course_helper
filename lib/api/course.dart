@@ -211,12 +211,13 @@ class RCCourseApi extends Api {
     return contentList;
   }
 
-  Future<int?> checkIn(String lessonId) async {
+  Future<int?> checkIn(String lessonId, {String? ticket}) async {
     final url = '/api/v3/lesson/checkin';
     final jsonData = {
       'source': 21,
       'lessonId': lessonId,
-      'joinIfNotIn': true
+      'joinIfNotIn': true,
+      'ticket': ticket
     };
     final response = await ApiService.sendRequest(url, method: 'POST', body: jsonData, userId: user?.uid);
     if (response == null) return null;
@@ -243,8 +244,20 @@ class RCCourseApi extends Api {
     final int code = data['code'];
     if (code == 0) {
       final lessonId = data['data']['value'];
-      final response = await checkIn(lessonId);
-      return response;
+
+      final verifyUrl = '/api/v3/app/qr-code/verify';
+      final jsonData = {'qrContent': qrCodeUrl, 'qrTime': DateTime.now().millisecondsSinceEpoch};
+      final response = await ApiService.sendRequest(verifyUrl, method: 'POST', body: jsonData, userId: user?.uid);
+
+      final verifyData = response?.data;
+      final int code = verifyData['code'];
+      if (code == 0) {
+        final ticket = data['data']['ticket'];
+        final response = await checkIn(lessonId, ticket: ticket);
+        return response;
+      } else {
+        return code;
+      }
     } else {
       return code;
     }

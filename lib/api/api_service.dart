@@ -17,7 +17,7 @@ class HeadersManager {
   static const _incremental = '14624737'; // ro.build.version.incremental
   static const _systemHttpAgent = 'Dalvik/2.1.0 (Linux; U; Android 16; Pixel 9 Pro Build/BP4A.260205.002)';
 
-  static const _rcVersion = '1.3.3';
+  static const _rcVersion = '1.3.7';
 
   static const _cxProductId = '3';
   static const _cxVersion = '6.7.4';
@@ -39,6 +39,8 @@ class HeadersManager {
     'systemversion': _systemVersion,
     'incremental': _incremental,
     'accept': 'application/json',
+    'x-app-flow': 'v3',
+    'version': _rcVersion,
     'isphysicaldevice': 'true',
     'xtbz': 'ykt',
     'x-client': 'app'
