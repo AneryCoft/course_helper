@@ -252,7 +252,7 @@ class RCCourseApi extends Api {
       final verifyData = response?.data;
       final int code = verifyData['code'];
       if (code == 0) {
-        final ticket = data['data']['ticket'];
+        final ticket = verifyData['data']['ticket'];
         final response = await checkIn(lessonId, ticket: ticket);
         return response;
       } else {
