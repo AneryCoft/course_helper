@@ -214,7 +214,7 @@ class RCCourseApi extends Api {
   Future<int?> checkIn(String lessonId, {String? ticket}) async {
     final url = '/api/v3/lesson/checkin';
     final jsonData = {
-      'source': 21,
+      'source': 91,
       'lessonId': lessonId,
       'joinIfNotIn': true,
       'ticket': ticket
