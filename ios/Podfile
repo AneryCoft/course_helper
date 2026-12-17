@@ -33,6 +33,11 @@ target 'Runner' do
   use_modular_headers!
   pod 'BMKLocationKit', '2.1.4'
 
+  # BMKLocationKit 2.1.5 的 podspec 仍指向旧目录结构，
+  # 而实际压缩包已改为 .xcframework，导致 BMKLocationManager.h 找不到。
+  # 先锁定到 2.1.4。
+  pod 'BMKLocationKit', '2.1.4'
+
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
 end
 
