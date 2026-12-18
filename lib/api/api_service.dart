@@ -101,7 +101,15 @@ class DioLoggerInterceptor extends Interceptor {
     'data.schoolNumber',
     'data.lessonToken',
     'data.token',
-    '_token'
+    '_token',
+    'name',
+    'data.http',
+    'data.objectid'
+    'puid',
+    'objectId',
+    'data.preview',
+    'data.thumbnail',
+    'data.previewUrl'
   };
 
   @override
