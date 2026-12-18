@@ -390,7 +390,7 @@ class _CoursesPageState extends State<CoursesPage> with WidgetsBindingObserver {
                         name: '二维码签到',
                         description: '',
                         startTime: 0,
-                        url: '',
+                        url: locationUrl,
                         attendNum: 0,
                         status: true,
                         signType: SignType.qrCode

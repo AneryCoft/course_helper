@@ -131,7 +131,7 @@ class SignInPage extends StatefulWidget {
     required this.courseId,
     required this.classId,
     required this.cpi,
-    this.enc,
+    this.enc
   });
 
   @override
@@ -322,15 +322,15 @@ class SignInPageState extends State<SignInPage> {
       active: widget.active,
       courseId: widget.courseId,
       classId: widget.classId,
-      cpi: widget.cpi,
+      cpi: widget.cpi
     );
+
+    _loadActivityData();
 
     // 扫码签到
     if (widget.enc != null) {
       _signParams.enc = widget.enc;
     }
-
-    _loadActivityData();
   }
 
   @override
