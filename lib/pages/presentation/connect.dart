@@ -76,21 +76,27 @@ mixin _ConnectMixin on _PresentationPageStateBase {
     }
   }
 
-  Future<void> _connectWebSocket() async {
+  Future<void> _connectWebSocket(String token) async {
     try {
       late String lessonUrl;
       final currentServerName = PlatformManager().currentServer.name;
       lessonUrl = currentServerName == 'yuketang'?
       'wss://www.yuketang.cn/wsapp/' : 'wss://$currentServerName.yuketang.cn/wsapp/';
 
-      final ws = await WebSocket.connect(lessonUrl);
+      final ws = await widget.connect(lessonUrl);
+      if (!_isCurrentAccount) {
+        await ws.close();
+        if (mounted) setState(() => _entryError = '账号已切换，请重新进入课堂');
+        return;
+      }
       _ws = ws;
+      if (Platform.isAndroid || Platform.isIOS) _startForegroundService();
 
       final helloData = {
         "op": "hello",
-        "userid": AccountManager.currentSessionId,
+        "userid": widget.account.uid,
         "role": "student",
-        "auth": RCCourseApi().lessonToken,
+        "auth": token,
         "lessonid": widget.lessonId
       };
 
@@ -103,10 +109,12 @@ mixin _ConnectMixin on _PresentationPageStateBase {
       );
     } catch (e) {
       logger.e('WebSocket 连接失败：$e');
+      if (mounted) setState(() => _entryError = '课堂连接失败，请返回重试');
     }
   }
 
   void _handleMessage(dynamic message) async {
+    if (!_isCurrentAccount) return;
     try {
       final data = jsonDecode(message);
       final op = data['op'];
@@ -149,6 +157,7 @@ mixin _ConnectMixin on _PresentationPageStateBase {
 
           if (targetPresId != null) {
             await _loadPresentation(targetPresId);
+            if (!_isCurrentAccount) return;
             if (targetSlideIndex != null && targetSlideIndex > 0) {
               _toSlide(targetSlideIndex, animate: false);
             }
@@ -193,6 +202,7 @@ mixin _ConnectMixin on _PresentationPageStateBase {
 
           if (presentationId != null && presentationId != _currentPresentationId) {
             await _loadPresentation(presentationId);
+            if (!_isCurrentAccount) return;
           }
 
           if (slideIndex != null) {
@@ -301,13 +311,13 @@ mixin _ConnectMixin on _PresentationPageStateBase {
 
   void _notifyRandomPick(dynamic data) {
     final uid = data['uid'].toString();
-    if (!AccountManager.allAccounts.any((u) => u.uid == uid)) {
+    if (!_group.notifyPick(uid)) {
       return;
     }
 
     NotificationService().show(
       title: '随机点名',
-      body: '你被选中了：${data['name']}',
+      body: '点名账号：${data['name'] ?? uid}',
       androidDetails: const AndroidNotificationDetails(
         'random_pick_channel',
         '随机点名',
@@ -330,57 +340,12 @@ mixin _ConnectMixin on _PresentationPageStateBase {
 
     if (code != 'location_checkin_need_sign') return;
 
-    // 查询所有账号签到状态
-    final allAccounts = AccountManager.allAccounts;
-    final getResults = await ApiService.sendForEachUser(
-      allAccounts,
-          (user) async {
-        final api = RCCourseApi(user);
-        return await api.getCheckIn();
-      },
-    );
-
-    int signedCount = 0;
-
-    for (int i = 0; i < getResults.length; i++) {
-      final result = getResults[i];
-      final user = allAccounts[i];
-
-      if (result == null) continue;
-      if (!result['needLocationSignIn']) {
-        signedCount++;
-        continue;
-      }
-
-      // 使用返回的位置信息自动签到
-      final Map<String, dynamic> session = result['session'];
-
-      final api = RCCourseApi(user);
-      final submitResult = await api.submitLocationCheckIn(
-          widget.lessonId, session['centerLat'], session['centerLng'], session['locationName']
-      );
-
-      if (submitResult != null && submitResult['code'] == 0) {
-        signedCount++;
-      }
-    }
-
-    // 更新时间线签到状态
-    final total = allAccounts.length;
-    String subtitle;
-    if (total == 0) {
-      subtitle = '无账号';
-    } else if (signedCount >= total) {
-      subtitle = '已签到 ($signedCount/$total)';
-    } else if (signedCount > 0) {
-      subtitle = '部分已签到 $signedCount/$total';
-    } else {
-      subtitle = '未签到';
-    }
-    if (mounted) {
-      setState(() {
-        event.subtitle = subtitle;
-      });
-    }
+    final results = await _group.location(widget.lessonId);
+    if (!_isCurrentAccount || results.isEmpty) return;
+    setState(() {
+      event.subtitle = results.length == 1
+          ? (results.first.ok ? '已签到' : results.first.error)
+          : '${results.summary("签到")}\n${results.details}';
+    });
   }
 }

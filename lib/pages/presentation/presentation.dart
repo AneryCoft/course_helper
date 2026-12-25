@@ -8,13 +8,14 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:disable_battery_optimization/disable_battery_optimization.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show WebSocket, File;
+import 'dart:io' show WebSocket, File, Platform;
 
 import '../../api/course.dart';
 import '../../api/image.dart';
-import '../../api/api_service.dart';
+import '../../models/user.dart';
 import '../../models/presentation.dart';
-import '../../session/account.dart';
+import '../../session/rain_group.dart';
+import '../../setting/rain_link.dart';
 import '../../platform.dart';
 import '../../push/notification.dart';
 import '../../utils/logger.dart';
@@ -27,11 +28,15 @@ part 'timeline.dart';
 part 'ppt_view.dart';
 
 class PresentationPage extends StatefulWidget {
+  final User account;
+  final Future<WebSocket> Function(String url) connect;
   final String lessonId;
   final String title;
 
   const PresentationPage({
     super.key,
+    this.connect = WebSocket.connect,
+    required this.account,
     required this.lessonId,
     required this.title,
   });
@@ -41,6 +46,14 @@ class PresentationPage extends StatefulWidget {
 }
 
 abstract class _PresentationPageStateBase extends State<PresentationPage> {
+  // 课件和 WebSocket 只使用主账号，其他操作按本节课的联动设置分发。
+  late final RainGroup _group = RainGroup(widget.account);
+  late final RCCourseApi _api = RCCourseApi(widget.account);
+  bool get _isCurrentAccount => mounted && _group.isCurrent;
+  List<RainResult> _entryResults = [];
+  bool _submitting = false;
+
+  String? _entryError;
   WebSocket? _ws;
   final ScrollController _scrollController = ScrollController();
   final PageController _pageController = PageController();
@@ -134,14 +147,15 @@ abstract class _PresentationPageStateBase extends State<PresentationPage> {
   }
 
   Future<void> _loadPresentation(String presentationId) async {
-    if (_isLoading || presentationId == _currentPresentationId) return;
+    if (!_isCurrentAccount || _isLoading || presentationId == _currentPresentationId) return;
 
     setState(() {
       _isLoading = true;
     });
 
     try {
-      final pptData = await RCCourseApi().getPresentation(presentationId);
+      final pptData = await _api.getPresentation(presentationId);
+      if (!_isCurrentAccount) return;
       if (pptData != null) {
         final presentation = Presentation.fromJson(pptData);
         setState(() {
@@ -165,6 +179,7 @@ abstract class _PresentationPageStateBase extends State<PresentationPage> {
       }
     } catch (e) {
       logger.e('加载 PPT 失败：$e');
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
@@ -264,11 +279,11 @@ class _PresentationPageState extends _PresentationPageStateBase
   void initState() {
     super.initState();
     _initialize();
-    _startForegroundService();
   }
 
   @override
   void dispose() {
+    _group.close();
     // 发送离开课堂消息
     if (_ws != null) {
       final leaveData = {
@@ -282,7 +297,7 @@ class _PresentationPageState extends _PresentationPageStateBase
     _ws?.close();
     _pageController.dispose();
     _scrollController.dispose();
-    _stopForegroundService();
+    if (_ws != null && (Platform.isAndroid || Platform.isIOS)) _stopForegroundService();
 
     // 恢复方向与系统栏
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
@@ -292,57 +307,54 @@ class _PresentationPageState extends _PresentationPageStateBase
   }
 
   Future<void> _initialize() async {
-    await _checkToken();
-    _connectWebSocket();
+    const changed = '账号已切换或失效，请返回课程列表重新进入';
+    if (!_isCurrentAccount) {
+      _entryError = changed;
+      return;
+    }
+
+    try {
+      final results = await _group.enter(widget.lessonId);
+      if (!mounted) return;
+      final token = _group.tokenFor(widget.lessonId);
+      if (!_isCurrentAccount || token == null || results.isEmpty || !results.first.ok) {
+        setState(() => _entryError = !_isCurrentAccount ? changed :
+            results.firstOrNull?.error ?? '未获取到课堂凭证，请返回重试');
+        return;
+      }
+      setState(() => _entryResults = results);
+      if (results.successes != results.length) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(results.summary('签到')), action: SnackBarAction(
+            label: '查看详情', onPressed: _showLinks,
+          )),
+        );
+      }
+      await _connectWebSocket(token);
+    } catch (e) {
+      logger.e('进入课堂失败：$e');
+      if (mounted) setState(() => _entryError = '进入课堂失败，请返回重试');
+    }
   }
 
-  Future<void> _checkToken() async {
-    final lessonToken = RCCourseApi().lessonToken;
-    if (lessonToken == null) {
-      final allAccounts = AccountManager.allAccounts;
-
-      final results = await ApiService.sendForEachUser(
-        allAccounts,
-        (user) async {
-          final api = RCCourseApi(user);
-          return await api.checkIn(widget.lessonId);
-        },
-      );
-
-      for (int i = 0; i < results.length; i++) {
-        final result = results[i];
-        final user = allAccounts[i];
-
-        if (result != 0) {
-          if (result == 50070){
-            // 该课堂已开启动态二维码签到，请扫码签到进班
-            if (mounted) {
-              showDialog(
-                context: context,
-                builder: (BuildContext context) {
-                  return AlertDialog(
-                    content: const Text('请先扫描动态二维码'),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('确定')
-                      ),
-                    ]
-                  );
-                },
-              );
-            }
-            return;
-          } else {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Uid${user.uid}签到错误：$result'))
-              );
-            }
-          }
-        }
-      }
-    }
+  void _showLinks() {
+    if (!_isCurrentAccount) return;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('本节课的联动设置'),
+        content: Text([
+          '当前账号：${widget.account.name}',
+          '联动账号：${_group.linked.map((u) => u.name).join("、")}',
+          '',
+          for (final action in RainAction.values)
+            '${action.label}：${_group.settings.actions.contains(action) ? "开" : "关"}',
+          if (_entryResults.isNotEmpty) ...['', '进入课堂', _entryResults.details],
+        ].join('\n')),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭'))],
+      ),
+    );
   }
 
   @override
@@ -356,9 +368,19 @@ class _PresentationPageState extends _PresentationPageStateBase
       },
       child: Scaffold(
         appBar: _isFullScreen ? null : AppBar(
-        title: Text(widget.title),
-      ),
-      body: _isLoading
+          title: Text(widget.title),
+          actions: [
+            if (_group.linked.isNotEmpty)
+              TextButton.icon(
+                onPressed: _showLinks,
+                icon: const Icon(Icons.group_outlined),
+                label: Text('联动 ${_group.linked.length}'),
+              ),
+          ],
+        ),
+      body: _entryError != null
+          ? Center(child: Text(_entryError!))
+          : _isLoading
           ? const Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

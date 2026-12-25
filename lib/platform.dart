@@ -107,6 +107,7 @@ class PlatformManager {
         logger.e('保存服务器失败：$e');
       }
       ApiService.onPlatformChange?.call();
+      AccountChangeNotifier().notifyAccountChanged();
     }
   }
 }

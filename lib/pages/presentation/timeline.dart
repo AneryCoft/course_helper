@@ -245,7 +245,7 @@ mixin _TimelineMixin on _PresentationPageStateBase {
   }
 
   Color _getSubtitleColor(String subtitle) {
-    if (subtitle.startsWith('已签到')) return Colors.green;
+    if (subtitle.startsWith('已签到') || subtitle.startsWith('签到成功')) return Colors.green;
     if (subtitle.startsWith('部分')) return Colors.orange;
     if (subtitle.startsWith('签到中')) {
       return Theme.of(context).colorScheme.onSurfaceVariant;

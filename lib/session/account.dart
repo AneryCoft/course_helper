@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import '../models/user.dart';
+import '../setting/rain_link.dart';
 import '../platform.dart';
 import 'cookie.dart';
 import '../push/easemob.dart';
@@ -151,11 +152,17 @@ class AccountManager {
     _accounts.removeWhere((acc) => userIds.contains(acc.uid));
     _saveAccounts();
 
+    final rain = PlatformManager().isRainClassroom;
+    final removedCurrent = userIds.contains(currentSessionId);
     for (var uid in userIds) {
       if (uid == currentSessionId) {
         setCurrentSession(null);
       }
       await CookieManager.clearCookiesForUser(uid);
+    }
+    if (rain) {
+      await RainLinkSettings.forgetUsers(userIds);
+      if (!removedCurrent) AccountChangeNotifier().notifyAccountChanged();
     }
   }
 
