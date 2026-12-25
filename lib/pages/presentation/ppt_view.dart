@@ -17,7 +17,7 @@ mixin _PptViewMixin on _PresentationPageStateBase {
   /// 单张幻灯片图片 普通模式与全屏模式共用
   Widget _buildSlideImage(Map<String, dynamic> slide) {
     final cover = slide['coverAlt'] as String?;
-    if (cover == null) {
+    if (cover == null || cover.isEmpty) {
       return const Center(
         child: Text('暂无 PPT', style: TextStyle(color: Colors.grey)),
       );
@@ -226,6 +226,7 @@ mixin _PptViewMixin on _PresentationPageStateBase {
   }
 
   Widget _buildProblemPanel() {
+    final submitCount = _group.targets(RainAction.answer).length;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -340,15 +341,15 @@ mixin _PptViewMixin on _PresentationPageStateBase {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   ElevatedButton(
-                    onPressed: () async {await _submitAnswer();},
+                    onPressed: _submitting ? null : _submitAnswer,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                     ),
-                    child: const Text(
-                      '提交',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                    child: Text(
+                      _submitting ? '提交中…' : submitCount > 1 ? '提交（$submitCount 个账号）' : '提交',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                     ),
                   )
                 ]
@@ -361,6 +362,12 @@ mixin _PptViewMixin on _PresentationPageStateBase {
   }
 
   Future<void> _submitAnswer() async {
+    if (!_isCurrentAccount) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('账号已切换，请重新进入课堂')),
+      );
+      return;
+    }
     // 优先使用 _currentProblem，如果为空则使用 _timelineProblemId
     final problemId = _currentProblem?.problemId ?? _timelineProblemId;
     if (problemId == null) return;
@@ -381,81 +388,35 @@ mixin _PptViewMixin on _PresentationPageStateBase {
     // 判断是否超时（倒计时结束）
     final isTimeout = _countdownSeconds != null && _countdownSeconds! <= 0;
 
-    // 为所有用户提交答案（带已上传的图片 URL）
-    await _submitForAllAccounts(problemId, problemType, _uploadedImageUrls, isTimeout, problemDt);
-  }
-
-  Future<void> _submitForAllAccounts(String problemId, int problemType, List<String>? imageUrls, bool isTimeout, int? problemDt) async {
-    final allAccounts = AccountManager.allAccounts;
-
-    if (allAccounts.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('没有可用的账号')),
-        );
-      }
-      return;
-    }
-
-    int successCount = 0;
-    final List<String> failedAccounts = [];
-
-    final results = await ApiService.sendForEachUser(
-      allAccounts,
-      (user) async {
-        final api = RCCourseApi(user);
-        return await api.answer(
-          problemId,
-          problemType,
-          retry: isTimeout,
-          time: isTimeout ? problemDt : null,
-          options: _answer,
-          content: _textAnswer,
-          imageUrls: imageUrls
-        );
-      },
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    final results = await _group.answer(
+      widget.lessonId,
+      problemId,
+      problemType,
+      retry: isTimeout,
+      time: isTimeout ? problemDt : null,
+      options: _answer,
+      content: _textAnswer,
+      imageUrls: List.of(_uploadedImageUrls),
     );
-
-    for (int i = 0; i < results.length; i++) {
-      final result = results[i];
-      final user = allAccounts[i];
-
-      if (result != null && result['code'] == 0) {
-        successCount++;
-      } else {
-        failedAccounts.add('${user.name}: ${result?["msg"] ?? "提交失败"}');
-      }
-    }
-
-    _showSubmitResult(successCount, allAccounts.length, failedAccounts);
-
-    // 提交成功后禁用按钮并清空图片
-    setState(() {
-      _countdownSeconds = 0;
-      _selectedImages.clear();
-      _uploadedImageUrls.clear();
-    });
-  }
-
-  void _showSubmitResult(int successCount, int totalCount, List<String> failedAccounts) {
     if (!mounted) return;
+    setState(() => _submitting = false);
+    if (!_isCurrentAccount || _currentProblemId != problemId || results.isEmpty) return;
 
-    String message = '答案提交完成！\n成功：$successCount/$totalCount';
-    if (failedAccounts.isNotEmpty) {
-      message += '\n\n失败账号:\n${failedAccounts.join('\n')}';
+    if (results.first.ok) {
+      setState(() {
+        _countdownSeconds = 0;
+        _selectedImages.clear();
+        _uploadedImageUrls.clear();
+      });
     }
-
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          successCount == totalCount ? '全部提交成功' : '部分失败',
-          style: TextStyle(
-            color: successCount == totalCount ?
-            Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error,
-          ),
-        ),
-        content: Text(message),
+        scrollable: true,
+        title: Text(results.summary('提交')),
+        content: Text(results.length == 1 ? '当前账号：${widget.account.name}' : results.details),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -495,7 +456,7 @@ mixin _PptViewMixin on _PresentationPageStateBase {
           imageQuality: 80
       );
 
-      if (images.isNotEmpty) {
+      if (_isCurrentAccount && images.isNotEmpty) {
         // 并行上传所有图片
         final uploadFutures = images.map((image) async {
           try {
